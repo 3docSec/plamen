@@ -261,6 +261,15 @@ Resume when quota refreshes:
 The driver auto-resumes from the last successful phase. No data is lost.
 ```
 
+- **Exit 5 (worker startup blocked)**: A Claude worker was stuck at an interactive startup dialog (most often an invalid rule in `~/.claude/settings.json`). The driver printed the dialog text and left the checkpoint intact. Tell the user:
+
+```
+Pipeline stopped — a Claude worker could not start (startup dialog).
+See the end of: {PROJECT_PATH}/.scratchpad/_plamen.log
+Run `claude` once interactively to see the full warning, fix it, then resume:
+  python3 ~/.claude/scripts/plamen_driver.py "{PROJECT_PATH}/.scratchpad/config.json"
+```
+
 - **Exit 1 (error)**: Check `{PROJECT_PATH}/.scratchpad/violations.md` for details. The driver can still be resumed — it will re-attempt failed phases:
 
 ```

@@ -161,6 +161,44 @@ def _normalized_pty_text(text: str) -> str:
     return text.strip().lower()
 
 
+# Blocking interactive dialogs Claude Code can show at startup, BEFORE the
+# session's first turn. A PTY worker has nobody to answer them, so without
+# detection the worker sits at the dialog until its phase deadline (observed:
+# a malformed `permissions.deny` rule in ~/.claude/settings.json raised the
+# "Settings Warning" dialog and stalled every recon worker for 50 minutes per
+# attempt). Matching runs only while the session transcript is still empty,
+# i.e. before any model output exists, so audited prose can never trip it.
+_STARTUP_DIALOG_RE = re.compile(
+    r"settings warning|invalid permission rule|exit and fix manually"
+)
+
+
+class PtyStartupBlocked(BaseException):
+    """A worker's Claude session is stuck at an interactive startup dialog.
+
+    Derives from BaseException (like KeyboardInterrupt) on purpose: the
+    worker pools convert any ``Exception`` into an ordinary retriable worker
+    failure, but this condition is environment-wide — every retry and every
+    other worker hits the same dialog — so it must propagate to the top level
+    and stop the run with an actionable message. The checkpoint is left as it
+    was, so a re-run after fixing the cause resumes from the same phase.
+    """
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def startup_dialog_excerpt(text: str) -> str | None:
+    """Return a short excerpt of a blocking startup dialog in PTY output."""
+    normalized = _normalized_pty_text(text)
+    match = _STARTUP_DIALOG_RE.search(normalized)
+    if not match:
+        return None
+    start = max(0, match.start() - 40)
+    return normalized[start:start + 400]
+
+
 def _status_code(value: Any) -> int | None:
     try:
         if isinstance(value, str):
@@ -1148,6 +1186,7 @@ class ClaudePtySession:
         last_productive_count = -1
         while True:
             now = time.time()
+            excerpt = None
             if now - last_transcript_poll >= transcript_poll_s:
                 state = inspect_transcript(self.transcript_path)
                 last_transcript_poll = now
@@ -1194,6 +1233,15 @@ class ClaudePtySession:
                     # normal deadline again (pre-Ship-8.17 behavior). The
                     # detection vars (_CONTEXT_*_RE, productive_event_count,
                     # first_thrash_seen_at) are retained but inert.
+                if state.line_count == 0:
+                    excerpt = startup_dialog_excerpt(self._recent_output)
+                else:
+                    excerpt = None
+            if excerpt:
+                raise PtyStartupBlocked(
+                    "Claude Code is waiting at an interactive startup dialog "
+                    f"that a PTY worker cannot answer: {excerpt}"
+                )
             if on_poll:
                 on_poll(now, state)
             if state.rate_limited:

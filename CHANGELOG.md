@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Documented opt-in for Claude Fable 5.2.** `PLAMEN_THOROUGH_OPUS_MODEL=claude-fable-5-2` runs the Thorough reasoning-critical roles (breadth, depth, verification shards, skeptic-judge, chain, inventory, report writers) on Anthropic's most capable model, at roughly twice the Opus price and with longer single turns. Not the default.
 
+### Fixed
+- **Workers no longer hang silently at a Claude startup dialog.** A PTY worker cannot answer interactive dialogs, so when Claude Code showed one before the first turn (observed: the "Settings Warning" raised by an invalid `permissions.deny` rule) every worker idled until its phase deadline, then the retry did the same. The PTY wait loop now detects a blocking startup dialog while the session transcript is still empty and stops the run with the dialog text and exit code 5 (`EXIT_STARTUP_BLOCKED`), leaving the checkpoint intact so a plain re-run resumes the phase.
+- **`settings.json.example` deny rules were malformed.** `"Bash(rm -rf /)*"` (and the `~` and `.` variants) had the wildcard outside the parentheses; current Claude Code skips such rules — so they never applied — and raises the blocking dialog above. Corrected to `"Bash(rm -rf /*)"`, `"Bash(rm -rf ~*)"`, `"Bash(rm -rf .*)"`. Installs that copied the example should apply the same fix to `~/.claude/settings.json`.
+
 ## [2.2.4] - 2026-07-14
 
 ### Added

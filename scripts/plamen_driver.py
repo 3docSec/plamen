@@ -52,6 +52,7 @@ from pty_exec import (
     event_is_overloaded,
     event_is_rate_limited,
     parse_transcript_agentids,
+    PtyStartupBlocked,
     parse_transcript_usage,
     text_shows_overloaded,
     text_shows_rate_limit,
@@ -22272,9 +22273,38 @@ def main():
     sys.exit(EXIT_SUCCESS if not checkpoint.degraded else EXIT_DEGRADED)
 
 
+def _exit_on_startup_blocked(blocked: PtyStartupBlocked) -> None:
+    """Stop the run when a worker is stuck at a Claude startup dialog.
+
+    Every other worker would hit the same dialog, so retrying only burns
+    phase budgets. Kill the live PTYs, explain the cause, and exit with the
+    checkpoint untouched so a plain re-run (no --fresh) resumes the phase.
+    """
+    try:
+        log.error(f"worker startup blocked: {blocked.reason}")
+    except Exception:
+        pass
+    msg = (
+        "\n" + "=" * 60 + "\n"
+        "Pipeline STOPPED -- a Claude worker is stuck at a startup dialog.\n"
+        f"  {blocked.reason}\n\n"
+        "  Most often this is an invalid rule in ~/.claude/settings.json\n"
+        "  (run `claude` once interactively to see the full warning).\n"
+        "  Fix it, then re-run the same command WITHOUT --fresh to resume.\n"
+        + "=" * 60 + "\n"
+    )
+    try:
+        print(msg, file=sys.stderr, flush=True)
+    except Exception:
+        pass
+    _hard_exit_after_user_stop(EXIT_STARTUP_BLOCKED)
+
+
 if __name__ == "__main__":
     try:
         sys.exit(main())
     except KeyboardInterrupt:
         display.print_interrupt()
         sys.exit(130)
+    except PtyStartupBlocked as blocked:
+        _exit_on_startup_blocked(blocked)

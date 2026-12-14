@@ -24,9 +24,9 @@
       "mcp__helius__*"
     ],
     "deny": [
-      "Bash(rm -rf /)*",
-      "Bash(rm -rf ~)*",
-      "Bash(rm -rf .)*",
+      "Bash(rm -rf /*)",
+      "Bash(rm -rf ~*)",
+      "Bash(rm -rf .*)",
       "Bash(sudo *)",
       "Bash(curl * | bash*)",
       "Bash(curl * | sh*)",

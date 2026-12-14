@@ -23,7 +23,7 @@ __all__ = [
     "EVIDENCE_TAGS_ALL", "EVIDENCE_TAG_DEFAULT", "EVIDENCE_TAG_NAMES_RE",
     "DEPTH_EVIDENCE_TAG_NAMES", "DEPTH_EVIDENCE_TAG_RE",
     "FINDING_BLOCK_HEADING_RE",
-    "EXIT_CONFIG_MISSING", "EXIT_DEGRADED", "EXIT_ERROR",
+    "EXIT_CONFIG_MISSING", "EXIT_DEGRADED", "EXIT_ERROR", "EXIT_STARTUP_BLOCKED",
     "EXIT_HIBERNATING", "EXIT_RATE_LIMITED", "EXIT_SUCCESS",
     "CODEX_MULTI_AGENT_PHASES",
     "L1_NEVER_CUT_ARTIFACT_GROUPS", "L1_PHASES",
@@ -172,6 +172,7 @@ EXIT_ERROR = 1
 EXIT_RATE_LIMITED = 2    # user should re-run when quota refreshes
 EXIT_DEGRADED = 3        # pipeline finished with >N degraded phases
 EXIT_CONFIG_MISSING = 4
+EXIT_STARTUP_BLOCKED = 5  # worker stuck at a Claude startup dialog; fix, then re-run
 EXIT_HIBERNATING = 42    # long wait detected; resume after wake_at_utc
 
 log = logging.getLogger("plamen")
