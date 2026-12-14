@@ -188,7 +188,7 @@ All three shapes share the same checkpoint (`_v2_checkpoint.json`), the same `ga
 
 ### Model routing
 
-Opus phases run on **Opus 4.8** (`claude-opus-4-8`) by default across all modes — its stronger multi-step instruction-following reduces attempt-1 misses on recon coverage, breadth/rescan fan-out, and verification rigor (`PLAMEN_OPUS_MODEL`, `scripts/plamen_types.py:105-125`). **Core** (like all modes) defaults its opus tier to Opus 4.8; the **Thorough** promotion only additionally raises to Opus 4.8 the reasoning-critical roles (discovery = breadth + depth, verification shards, skeptic-judge) that would otherwise run on Sonnet, while **Light** stays on Sonnet to bound plan usage (`PLAMEN_THOROUGH_OPUS_MODEL`, `scripts/plamen_types.py:111-118`). Both defaults are env-overridable for benchmarking or cost-capping.
+Opus phases run on **Opus 5.5** (`claude-opus-5-5`) by default across all modes — the model ID lives in one constant, `DEFAULT_OPUS_MODEL` in `scripts/plamen_types.py`, which `PLAMEN_OPUS_MODEL` overrides. **Core** (like all modes) defaults its opus tier to Opus 5.5; the **Thorough** promotion only additionally raises to the opus tier the reasoning-critical roles (discovery = breadth + depth, verification shards, skeptic-judge) that would otherwise run on Sonnet, while **Light** stays on Sonnet to bound plan usage (`PLAMEN_THOROUGH_OPUS_MODEL`). Both defaults are env-overridable for benchmarking or cost-capping; `PLAMEN_THOROUGH_OPUS_MODEL=claude-fable-5-2` opts the Thorough reasoning roles into Claude Fable 5.2 (most capable, ~2x Opus price, longer single turns). Sonnet- and Haiku-tier phases pass the CLI aliases `sonnet` / `haiku`, which resolve to the current generation automatically.
 
 ### Backends (Claude Code + Codex BETA)
 

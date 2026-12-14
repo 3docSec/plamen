@@ -1,6 +1,6 @@
 """L1 recon-coverage is a SOFT, recall-preserving check (no retry/halt).
 
-L1 recon (even opus-4.8) repeatedly leaves low-interest infra crates
+L1 recon (even on Opus) repeatedly leaves low-interest infra crates
 (tooling/tui/database/utils) uncited across all hinted retries, so the hard
 recon-coverage gate just burns 3 attempts + a HALT panel before FC4
 auto-completes anyway. For L1 the check is downgraded to non-blocking: the

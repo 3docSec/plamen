@@ -153,7 +153,7 @@ def _record_recon_uncovered_in_scope_leftover(scratchpad, coverage_issues) -> in
     human reviewer and downstream depth instead of being silently dropped.
 
     Used when the L1 recon-coverage check is downgraded to non-blocking: L1
-    recon (even opus-4.8) repeatedly leaves a few low-interest infra crates
+    recon (even on Opus) repeatedly leaves a few low-interest infra crates
     (tooling/tui/database/utils) uncited across retries and context compacts on
     the large recon, so retrying never fixes it and only burns attempts. Rather
     than halt/retry, we record the gap. Returns count recorded.
@@ -16028,7 +16028,7 @@ def _run_phase_validators(
         if coverage_issues:
             if config["pipeline"] == "l1":
                 # L1-only: recon repeatedly leaves a few low-interest infra
-                # crates (tooling/tui/database/utils) uncited even on opus-4.8
+                # crates (tooling/tui/database/utils) uncited even on Opus
                 # across all 3 hinted retries (it deprioritizes them and the
                 # large L1 recon context compacts), so the hard gate just burns
                 # attempts + prints a HALT panel before FC4 auto-completes

@@ -332,8 +332,10 @@ Full release notes: [CHANGELOG.md](CHANGELOG.md). Upgrade guidance: [docs/updati
 | **Core** | Max | ~30-50 | **~$10–30** / ~30-90 min | Full depth, PoC verification for Medium+ |
 | **Thorough** | Max | ~40-100 | **~$30–100+** / ~1-4 hr | Iterative depth, invariant fuzzing, Medusa, skeptic-judge, Exploration-Completeness skeptic |
 
-> On the Claude backend, Opus phases default to `claude-opus-4-8` (override
-> with `PLAMEN_OPUS_MODEL` / `PLAMEN_THOROUGH_OPUS_MODEL`).
+> On the Claude backend, Opus phases default to `claude-opus-5-5` (override
+> with `PLAMEN_OPUS_MODEL` / `PLAMEN_THOROUGH_OPUS_MODEL`). For the Thorough
+> reasoning-critical roles, `PLAMEN_THOROUGH_OPUS_MODEL=claude-fable-5-2` opts
+> into Claude Fable 5.2 (most capable, ~2x the Opus price).
 
 > Cost / runtime are rough indicators for a ~5k-line codebase on a Claude
 > subscription. Larger codebases scale roughly linearly. The wizard runs

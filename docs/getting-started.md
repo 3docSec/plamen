@@ -117,7 +117,7 @@ Or use the terminal wrapper directly (no slash command needed):
 $plamen core /path/to/project
 ```
 
-All paths invoke the same V2 deterministic driver. The backend difference is transparent — agent prompts, depth templates, and verification logic are identical. The default high-capability model is **Opus 4.8** (`claude-opus-4-8`); override with `PLAMEN_OPUS_MODEL` / `PLAMEN_THOROUGH_OPUS_MODEL`.
+All paths invoke the same V2 deterministic driver. The backend difference is transparent — agent prompts, depth templates, and verification logic are identical. The default high-capability model is **Opus 5.5** (`claude-opus-5-5`); override with `PLAMEN_OPUS_MODEL` / `PLAMEN_THOROUGH_OPUS_MODEL`. To run the Thorough reasoning-critical roles on Anthropic's most capable model, set `PLAMEN_THOROUGH_OPUS_MODEL=claude-fable-5-2` (roughly 2x the Opus price, longer single turns).
 
 ### How the driver runs workers (v2.1.0)
 

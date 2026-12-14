@@ -28,7 +28,7 @@ __all__ = [
     "CODEX_MULTI_AGENT_PHASES",
     "L1_NEVER_CUT_ARTIFACT_GROUPS", "L1_PHASES",
     "L1_VERIFY_CRITHIGH_PHASE_NAMES", "L1_VERIFY_PHASE_NAMES",
-    "L1_VERIFY_SHARD_MANIFESTS", "PLAMEN_OPUS_MODEL", "Phase",
+    "L1_VERIFY_SHARD_MANIFESTS", "DEFAULT_OPUS_MODEL", "PLAMEN_OPUS_MODEL", "Phase",
     "SC_NEVER_CUT_BASE", "SC_NEVER_CUT_CORE_EXTRAS",
     "SC_NEVER_CUT_THOROUGH_EXTRAS", "SC_PHASES",
     "SC_VERIFY_CRITHIGH_PHASE_NAMES", "SC_VERIFY_PHASE_NAMES",
@@ -105,26 +105,31 @@ def plamen_home() -> Path:
     return Path.home() / ".claude"
 
 
-# Opus phases run on 4.8 by default (all modes). 4.8's stronger multi-step
-# instruction-following materially reduces attempt-1 misses on recon coverage
-# (enumerate-every-module), breadth/rescan fan-out, and verification rigor.
+# Opus phases run on Opus 5.5 by default (all modes). Single source of truth
+# for the Claude opus-tier model ID — bump it here when a newer Opus ships.
+# (History: 4.6 -> 4.8 for stronger multi-step instruction-following on recon
+# coverage, breadth/rescan fan-out and verification rigor; 4.8 -> 5.5 as the
+# current Opus generation, same 1M context, lower per-token price.)
 # Override via PLAMEN_OPUS_MODEL only when explicitly benchmarking/cost-capping.
-PLAMEN_OPUS_MODEL = os.environ.get("PLAMEN_OPUS_MODEL", "claude-opus-4-8").strip()
+DEFAULT_OPUS_MODEL = "claude-opus-5-5"
+PLAMEN_OPUS_MODEL = os.environ.get("PLAMEN_OPUS_MODEL", DEFAULT_OPUS_MODEL).strip()
 
 # v2.8.11: Thorough-mode promotion target. Reasoning-critical roles (discovery
-# = breadth+depth, verification shards, skeptic-judge) run on Opus 4.8 in
-# THOROUGH ONLY (opus resolves to the 4.8 default; Light stays Sonnet) to bound plan
-# usage. Rationale: <70% strict recall traces to reasoning-hard miss-classes
+# = breadth+depth, verification shards, skeptic-judge) run on the opus-tier
+# default in THOROUGH ONLY (Light stays Sonnet) to bound plan usage.
+# Rationale: <70% strict recall traces to reasoning-hard miss-classes
 # (cross-VM encoding, swap mechanics), and verification quality is model-bound.
+# Opt-in: PLAMEN_THOROUGH_OPUS_MODEL=claude-fable-5-2 runs these roles on
+# Claude Fable 5.2 (most capable, ~2x Opus price, longer single turns).
 PLAMEN_THOROUGH_OPUS_MODEL = os.environ.get(
-    "PLAMEN_THOROUGH_OPUS_MODEL", "claude-opus-4-8"
+    "PLAMEN_THOROUGH_OPUS_MODEL", DEFAULT_OPUS_MODEL
 ).strip()
 
 
 def _resolve_model_alias(model: str) -> str:
     m = (model or "").strip()
     if m == "opus":
-        return PLAMEN_OPUS_MODEL or "claude-opus-4-8"
+        return PLAMEN_OPUS_MODEL or DEFAULT_OPUS_MODEL
     return m or "sonnet"
 
 
@@ -716,14 +721,14 @@ def phase_model(phase: Phase, mode: str, config: Optional[dict] = None) -> str:
             ).strip()
         return ""
 
-    # v2.8.11: THOROUGH + SC-only model promotion to Opus 4.8 for the
+    # v2.8.11: THOROUGH + SC-only model promotion to the opus-tier default for the
     # reasoning-critical roles — discovery (breadth + depth) + SC verification
     # shards (sc_verify_*) + skeptic-judge. Depth/critical-writer are already
-    # `opus` and ride the 4.8 resolution below; breadth (normally Sonnet), the
+    # `opus` and ride the opus-tier resolution below; breadth (normally Sonnet), the
     # sc_verify shards, and skeptic are force-promoted to the opus tier here.
     # Queue/aggregate verify phases (routing/summary, not reasoning) are NOT
     # promoted. Applies to SC AND L1 Thorough: breadth + skeptic + the opus-tier
-    # reasoning phases (depth/critical-writer) promote to 4.8. L1 verify shards
+    # reasoning phases (depth/critical-writer) promote to the opus tier. L1 verify shards
     # are named `verify_*` (not `sc_verify_*`) and are Sonnet-tier, so they do
     # NOT match the promotion below — L1's deliberate verify cost cap (Sonnet
     # shards, Haiku queue/aggregate) is preserved automatically. Core/Light are
@@ -777,7 +782,7 @@ def phase_model(phase: Phase, mode: str, config: Optional[dict] = None) -> str:
         # composition / candidate-pair set and reads large compact ledgers;
         # Sonnet's smaller context window autocompact-thrashes on big bounties
         # (observed: chain_agent2 thrash → idle-prompt zombie hang on a
-        # ~99-finding bounty). Opus 4.8's larger budget absorbs the bounded
+        # ~99-finding bounty). Opus's larger budget absorbs the bounded
         # ledgers and improves match precision. SC-only (L1 has no chain phase —
         # Phase 4c is removed for L1). Core/Light stay sonnet.
         is_sc_chain = (
@@ -820,7 +825,7 @@ def phase_model(phase: Phase, mode: str, config: Optional[dict] = None) -> str:
         return _resolve_model_alias(tier)
 
     # Core, L1, and config-less calls: honor phase model; opus resolves to the
-    # 4.8 default via _resolve_model_alias.
+    # DEFAULT_OPUS_MODEL via _resolve_model_alias.
     override = _breadth_override()
     if override:
         return _resolve_model_alias(override)
