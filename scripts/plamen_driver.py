@@ -13494,6 +13494,14 @@ def run_phase(phase: Phase, config: dict, attempt: int) -> int:
             _br_posix = Path(_build_root).as_posix()
             if _br_posix not in cmd and _br_posix != Path(config["project_root"]).as_posix():
                 cmd.extend(["--add-dir", _br_posix])
+                # An --add-dir that Claude Code has never trusted raises the
+                # interactive "Adding a new directory ... one you trust?"
+                # dialog at startup; a PTY worker cannot answer it and idles to
+                # its deadline (observed: every Thorough depth worker stalled
+                # 2h when the build root was the parent of project_root).
+                # Startup pre-trusts only project_root + plamen home, so trust
+                # the build root here, where it is first granted.
+                _ensure_claude_folder_trusted(_br_posix)
         except Exception as _br_exc:
             log.debug(f"[{phase.name}] build-root --add-dir skipped: {_br_exc!r}")
 
@@ -22288,8 +22296,9 @@ def _exit_on_startup_blocked(blocked: PtyStartupBlocked) -> None:
         "\n" + "=" * 60 + "\n"
         "Pipeline STOPPED -- a Claude worker is stuck at a startup dialog.\n"
         f"  {blocked.reason}\n\n"
-        "  Most often this is an invalid rule in ~/.claude/settings.json\n"
-        "  (run `claude` once interactively to see the full warning).\n"
+        "  Usual causes: an invalid rule in ~/.claude/settings.json, or a\n"
+        "  directory Claude Code has not been told to trust (run `claude`\n"
+        "  once in that directory and accept the prompt).\n"
         "  Fix it, then re-run the same command WITHOUT --fresh to resume.\n"
         + "=" * 60 + "\n"
     )

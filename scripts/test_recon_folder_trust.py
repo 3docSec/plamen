@@ -142,3 +142,30 @@ if __name__ == "__main__":
     import pytest
     import sys
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+def test_pretrust_flips_explicit_false_entry(tmp_path, monkeypatch):
+    # Observed state: Claude Code records a directory with trust=false after
+    # its prompt went unanswered; pre-trust must overwrite that.
+    _home(monkeypatch, tmp_path)
+    build_root = str((tmp_path / "repo").resolve())
+    cj = tmp_path / ".claude.json"
+    cj.write_text(json.dumps({"projects": {build_root: {
+        "hasTrustDialogAccepted": False,
+        "hasClaudeMdExternalIncludesApproved": False,
+    }}}), encoding="utf-8")
+    D._ensure_claude_folder_trusted(build_root)
+    entry = json.loads(cj.read_text(encoding="utf-8"))["projects"][build_root]
+    assert entry["hasTrustDialogAccepted"] is True
+    assert entry["hasClaudeMdExternalIncludesApproved"] is True
+
+
+def test_build_root_add_dir_is_pretrusted():
+    # Depth/verify workers get the build root as an extra --add-dir. Startup
+    # trusts only project_root, so a build root ABOVE project_root raised the
+    # "Adding a new directory" trust dialog and stalled every worker. The
+    # grant site must pre-trust what it grants.
+    import inspect
+    src = inspect.getsource(D.run_phase)
+    grant = src.index('cmd.extend(["--add-dir", _br_posix])')
+    assert "_ensure_claude_folder_trusted(_br_posix)" in src[grant:grant + 900]

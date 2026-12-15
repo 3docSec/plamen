@@ -170,6 +170,11 @@ def _normalized_pty_text(text: str) -> str:
 # i.e. before any model output exists, so audited prose can never trip it.
 _STARTUP_DIALOG_RE = re.compile(
     r"settings warning|invalid permission rule|exit and fix manually"
+    # Folder-trust prompts ("Is this a project/directory you created or one
+    # you trust?"), including the one an untrusted --add-dir raises. The
+    # driver pre-seeds trust in ~/.claude.json; reaching this prompt means a
+    # directory slipped through, which must fail fast, not idle.
+    r"|one you trust|hasn.t worked here before"
 )
 
 

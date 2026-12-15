@@ -91,3 +91,22 @@ def test_driver_exits_with_startup_blocked_code(monkeypatch):
         D.EXIT_SUCCESS, D.EXIT_ERROR, D.EXIT_RATE_LIMITED, D.EXIT_DEGRADED,
         D.EXIT_CONFIG_MISSING, D.EXIT_HIBERNATING,
     )
+
+
+# Captured verbatim (truncated) from a depth worker stalled by an untrusted
+# --add-dir.
+_ADD_DIR_TRUST_DIALOG = (
+    "\x1b[38;5;220m\x1b[1mAdding\x1b[9Ga\x1b[11Gnew\x1b[15Gdirectory:\x1b[22m\r\r\n"
+    "\x1b[2G\x1b[1m/home/user/repo\x1b[22m\r\r\n"
+    "\x1b[2GThis\x1b[7Gsession\x1b[15Ghasn't\x1b[22Gworked\x1b[29Ghere"
+    "\x1b[34Gbefore.\x1b[42GIs\x1b[45Gthis\x1b[50Ga\x1b[52Gdirectory\x1b[62Gyou"
+    "\x1b[66Gcreated\x1b[74Gor\x1b[77Gone\x1b[81Gyou\x1b[85Gtrust?\r\r\n"
+)
+
+
+@pytest.mark.parametrize("screen", [
+    _ADD_DIR_TRUST_DIALOG,
+    "Quick safety check: Is this a project you created or one you trust?",
+])
+def test_excerpt_matches_folder_trust_dialogs(screen):
+    assert P.startup_dialog_excerpt(screen) is not None
