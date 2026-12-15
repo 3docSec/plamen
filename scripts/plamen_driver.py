@@ -51,6 +51,8 @@ from pty_exec import (
     append_claude_pty_prompt_arg,
     event_is_overloaded,
     event_is_rate_limited,
+    event_is_productive,
+    event_is_turn_end,
     parse_transcript_agentids,
     PtyStartupBlocked,
     parse_transcript_usage,
@@ -5666,6 +5668,140 @@ def _respawn_via_resume(
 # ---------------------------------------------------------------------------
 
 
+# Cap on how many usage-cap stops one worker session may accumulate before the
+# driver gives up resuming it and starts the worker afresh.
+_WORKER_RESUME_MAX_CAP_STOPS = 4
+
+
+def _plan_worker_session(
+    *,
+    scratchpad: Path,
+    kind: str,
+    output: str,
+    base_cmd: list[str],
+    snap: Path,
+    fresh_session_id: str,
+) -> tuple[str, list[str], int]:
+    """Choose between a fresh worker session and resuming the previous one.
+
+    Returns ``(session_id, argv, transcript_baseline)``. A worker stopped by a
+    usage cap mid-task used to restart from scratch on the retry, discarding
+    everything it had read and reasoned. When the previous attempt for the
+    same output (found through the ``CLAUDE_TRANSCRIPT=`` header of its stdio
+    log, so this also works across driver restarts) ended on a rate-limit
+    error after doing real work, resume that Claude session instead and point
+    it at a short continuation prompt. ``transcript_baseline`` is the number of
+    transcript events that predate the resume.
+
+    Falls back to a fresh session (the previous behavior) when anything is
+    missing or unclear, when the previous attempt was itself a resume that
+    added nothing to the transcript (resume does not work for it), when the
+    session has hit the cap too often, or when PLAMEN_WORKER_RESUME=0.
+    """
+    fresh_cmd = _rewrite_argv_positional_prompt(
+        _build_fresh_session_cmd(base_cmd, fresh_session_id), snap
+    )
+    fresh = (fresh_session_id, fresh_cmd, 0)
+    if os.environ.get("PLAMEN_WORKER_RESUME", "1").strip() == "0":
+        return fresh
+    stem = Path(output).stem
+    try:
+        logs = sorted(
+            scratchpad.glob(f"_stdio_{kind}_worker_{stem}.attempt*.log"),
+            key=lambda p: p.stat().st_mtime,
+        )
+        if not logs:
+            return fresh
+        header: dict[str, str] = {}
+        with logs[-1].open("r", encoding="utf-8", errors="replace") as fh:
+            for _ in range(3):
+                line = fh.readline().strip()
+                if "=" in line and line.startswith("CLAUDE_"):
+                    k, v = line.split("=", 1)
+                    header[k] = v
+        transcript = Path(header.get("CLAUDE_TRANSCRIPT", ""))
+        session_id = transcript.stem
+        uuid.UUID(session_id)
+        if not transcript.is_file():
+            return fresh
+        events: list[dict] = []
+        with transcript.open("r", encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    ev = json.loads(line)
+                except Exception:
+                    continue
+                if isinstance(ev, dict):
+                    events.append(ev)
+    except Exception:
+        return fresh
+    prior_baseline = header.get("CLAUDE_TRANSCRIPT_BASELINE")
+    if prior_baseline is not None:
+        try:
+            if len(events) <= int(prior_baseline):
+                log.info(
+                    f"[{kind}] worker {output}: previous resume of session "
+                    f"{session_id} added nothing -- starting a fresh session"
+                )
+                return fresh
+        except ValueError:
+            return fresh
+    last_cap = last_end = -1
+    cap_stops = productive = 0
+    for i, ev in enumerate(events):
+        if event_is_rate_limited(ev):
+            last_cap = i
+            cap_stops += 1
+            continue  # the cap message itself is not work
+        if event_is_turn_end(ev):
+            last_end = i
+        if ev.get("type") == "assistant" and event_is_productive(ev):
+            productive += 1
+    if last_cap < 0 or last_cap < last_end or productive == 0:
+        return fresh
+    if cap_stops > _WORKER_RESUME_MAX_CAP_STOPS:
+        log.info(
+            f"[{kind}] worker {output}: session {session_id} hit the usage cap "
+            f"{cap_stops} times -- starting a fresh session"
+        )
+        return fresh
+    cont = snap.with_name(snap.stem + ".resume.md")
+    try:
+        cont.write_text(
+            "# Continue after a usage-limit interruption\n\n"
+            "Your previous turn in this session was cut off by a usage limit "
+            "before you finished. The limit has reset. Continue the same task "
+            "from where you stopped; do not start over.\n\n"
+            f"- Your output file is `{output}`. Check what is already on disk, "
+            "then complete it.\n"
+            f"- The full task instructions are in `{snap.as_posix()}`. Re-read "
+            "them only if you need to; they may also list fixes the driver now "
+            "requires.\n"
+            "- End the file with the completion marker those instructions "
+            "specify, then output your one-line DONE summary.\n",
+            encoding="utf-8",
+        )
+    except OSError:
+        return fresh
+    resume_cmd = [
+        tok for i, tok in enumerate(base_cmd)
+        if tok != "--session-id"
+        and not (i > 0 and base_cmd[i - 1] == "--session-id")
+    ]
+    if not resume_cmd:
+        return fresh
+    resume_cmd = [resume_cmd[0], "--resume", session_id] + resume_cmd[1:]
+    resume_cmd = _rewrite_argv_positional_prompt(resume_cmd, cont)
+    log.info(
+        f"[{kind}] worker {output}: resuming session {session_id} after a "
+        f"usage-cap stop ({len(events)} transcript events kept)"
+    )
+    return session_id, resume_cmd, len(events)
+
+
 def _build_fresh_session_cmd(
     base_cmd: list[str], new_session_id: str
 ) -> list[str]:
@@ -6875,8 +7011,14 @@ def _run_single_recon_worker_pty(
         f"_prompt_recon_worker_{Path(output).stem}.attempt{attempt}.md"
     )
     snap.write_text(prompt, encoding="utf-8")
-    cmd = _build_fresh_session_cmd(base_cmd, session_id)
-    cmd = _rewrite_argv_positional_prompt(cmd, snap)
+    session_id, cmd, transcript_baseline = _plan_worker_session(
+        scratchpad=scratchpad,
+        kind="recon",
+        output=output,
+        base_cmd=base_cmd,
+        snap=snap,
+        fresh_session_id=session_id,
+    )
     worker_env = _install_recon_command_guard(scratchpad, env)
     log_path = scratchpad / (
         f"_stdio_recon_worker_{Path(output).stem}.attempt{attempt}.log"
@@ -6945,12 +7087,18 @@ def _run_single_recon_worker_pty(
             cwd=project_root,
             env=worker_env,
             session_id=session_id,
-            prompt_path=snap,
+            prompt_path=(
+                snap.with_name(snap.stem + ".resume.md")
+                if transcript_baseline else snap
+            ),
             log_file=out,
+            transcript_baseline=transcript_baseline,
         )
         _register_active_worker_session(session)
         try:
             out.write(f"CLAUDE_TRANSCRIPT={session.transcript_path}\n")
+            if transcript_baseline:
+                out.write(f"CLAUDE_TRANSCRIPT_BASELINE={transcript_baseline}\n")
             out.flush()
             session.spawn()
             session.send_bootstrap()
@@ -7813,8 +7961,14 @@ def _run_single_breadth_worker_pty(
         f"_prompt_breadth_worker_{Path(output).stem}.attempt{attempt}.md"
     )
     snap.write_text(prompt, encoding="utf-8")
-    cmd = _build_fresh_session_cmd(base_cmd, session_id)
-    cmd = _rewrite_argv_positional_prompt(cmd, snap)
+    session_id, cmd, transcript_baseline = _plan_worker_session(
+        scratchpad=scratchpad,
+        kind="breadth",
+        output=output,
+        base_cmd=base_cmd,
+        snap=snap,
+        fresh_session_id=session_id,
+    )
     log_path = scratchpad / (
         f"_stdio_breadth_worker_{Path(output).stem}.attempt{attempt}.log"
     )
@@ -7916,12 +8070,18 @@ def _run_single_breadth_worker_pty(
             cwd=project_root,
             env=env,
             session_id=session_id,
-            prompt_path=snap,
+            prompt_path=(
+                snap.with_name(snap.stem + ".resume.md")
+                if transcript_baseline else snap
+            ),
             log_file=out,
+            transcript_baseline=transcript_baseline,
         )
         _register_active_worker_session(session)
         try:
             out.write(f"CLAUDE_TRANSCRIPT={session.transcript_path}\n")
+            if transcript_baseline:
+                out.write(f"CLAUDE_TRANSCRIPT_BASELINE={transcript_baseline}\n")
             out.flush()
             session.spawn()
             session.send_bootstrap()
@@ -8980,8 +9140,14 @@ def _run_single_rescan_worker_pty(
     )
     snap = scratchpad / f"_prompt_rescan_worker_{Path(output).stem}.attempt{attempt}.md"
     snap.write_text(prompt, encoding="utf-8")
-    cmd = _build_fresh_session_cmd(base_cmd, session_id)
-    cmd = _rewrite_argv_positional_prompt(cmd, snap)
+    session_id, cmd, transcript_baseline = _plan_worker_session(
+        scratchpad=scratchpad,
+        kind="rescan",
+        output=output,
+        base_cmd=base_cmd,
+        snap=snap,
+        fresh_session_id=session_id,
+    )
     log_path = scratchpad / f"_stdio_rescan_worker_{Path(output).stem}.attempt{attempt}.log"
     known_stats: dict[str, tuple[int, int]] = {}
     try:
@@ -9045,12 +9211,18 @@ def _run_single_rescan_worker_pty(
             cwd=project_root,
             env=env,
             session_id=session_id,
-            prompt_path=snap,
+            prompt_path=(
+                snap.with_name(snap.stem + ".resume.md")
+                if transcript_baseline else snap
+            ),
             log_file=out,
+            transcript_baseline=transcript_baseline,
         )
         _register_active_worker_session(session)
         try:
             out.write(f"CLAUDE_TRANSCRIPT={session.transcript_path}\n")
+            if transcript_baseline:
+                out.write(f"CLAUDE_TRANSCRIPT_BASELINE={transcript_baseline}\n")
             out.flush()
             session.spawn()
             session.send_bootstrap()
@@ -10764,8 +10936,14 @@ def _run_single_depth_worker_pty(
         f"_prompt_depth_worker_{Path(output).stem}.attempt{attempt}.md"
     )
     snap.write_text(prompt, encoding="utf-8")
-    cmd = _build_fresh_session_cmd(base_cmd, session_id)
-    cmd = _rewrite_argv_positional_prompt(cmd, snap)
+    session_id, cmd, transcript_baseline = _plan_worker_session(
+        scratchpad=scratchpad,
+        kind="depth",
+        output=output,
+        base_cmd=base_cmd,
+        snap=snap,
+        fresh_session_id=session_id,
+    )
     log_path = scratchpad / (
         f"_stdio_depth_worker_{Path(output).stem}.attempt{attempt}.log"
     )
@@ -10834,12 +11012,18 @@ def _run_single_depth_worker_pty(
             cwd=project_root,
             env=env,
             session_id=session_id,
-            prompt_path=snap,
+            prompt_path=(
+                snap.with_name(snap.stem + ".resume.md")
+                if transcript_baseline else snap
+            ),
             log_file=out,
+            transcript_baseline=transcript_baseline,
         )
         _register_active_worker_session(session)
         try:
             out.write(f"CLAUDE_TRANSCRIPT={session.transcript_path}\n")
+            if transcript_baseline:
+                out.write(f"CLAUDE_TRANSCRIPT_BASELINE={transcript_baseline}\n")
             out.flush()
             session.spawn()
             session.send_bootstrap()

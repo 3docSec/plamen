@@ -64,7 +64,7 @@ def test_wait_does_not_raise_once_session_has_started(tmp_path, monkeypatch):
     # model or tool output (possibly audited prose) and must be ignored.
     monkeypatch.setattr(
         P, "inspect_transcript",
-        lambda path: P.TurnCompleteState(complete=False, line_count=3),
+        lambda path, *_: P.TurnCompleteState(complete=False, line_count=3),
     )
     session = _session(tmp_path)
     session._recent_output = _REAL_DIALOG

@@ -662,10 +662,19 @@ class TurnCompleteState:
     last_assistant: dict[str, Any] | None = None
 
 
-def inspect_transcript(path: Path) -> TurnCompleteState:
+def inspect_transcript(path: Path, skip_events: int = 0) -> TurnCompleteState:
+    """Summarize a session transcript.
+
+    ``skip_events`` ignores the first N parsed events: a session resumed with
+    ``claude --resume`` appends to its old transcript, whose earlier events
+    (a finished turn, the usage-cap error that stopped it) must not be read as
+    the outcome of the resumed turn. ``line_count`` counts only the events
+    after the skipped ones.
+    """
     state = TurnCompleteState(complete=False)
     if not path.exists():
         return state
+    seen = 0
     try:
         with path.open("r", encoding="utf-8", errors="replace") as f:
             for line in f:
@@ -675,6 +684,9 @@ def inspect_transcript(path: Path) -> TurnCompleteState:
                 try:
                     event = json.loads(line)
                 except Exception:
+                    continue
+                seen += 1
+                if seen <= skip_events:
                     continue
                 state.line_count += 1
                 if event_is_rate_limited(event):
@@ -908,8 +920,13 @@ class ClaudePtySession:
         prompt_path: str | Path,
         log_file: TextIO,
         claude_home: str | Path | None = None,
+        transcript_baseline: int = 0,
     ) -> None:
         self.argv = argv
+        # Number of transcript events that predate this process (non-zero only
+        # for a session resumed with `claude --resume`). The wait loop judges
+        # the turn on the events after it.
+        self.transcript_baseline = max(0, int(transcript_baseline or 0))
         self.cwd = str(cwd)
         self.env = env
         self.session_id = session_id
@@ -1189,13 +1206,26 @@ class ClaudePtySession:
         # the turn is still doing real work and must not be cut off.
         first_thrash_seen_at: Optional[float] = None
         last_productive_count = -1
+        resumed_output_reset = False
+        transcript_baseline = getattr(self, "transcript_baseline", 0)
         while True:
             now = time.time()
             excerpt = None
             if now - last_transcript_poll >= transcript_poll_s:
-                state = inspect_transcript(self.transcript_path)
+                state = inspect_transcript(
+                    self.transcript_path, transcript_baseline
+                )
                 last_transcript_poll = now
                 with self._recent_output_lock:
+                    if transcript_baseline and not resumed_output_reset:
+                        # A resumed session may redraw its old conversation,
+                        # including the usage-cap message that stopped it.
+                        # Ignore screen text until the resumed turn writes its
+                        # first event, then drop everything drawn before it.
+                        if state.line_count == 0:
+                            self._recent_output = ""
+                        else:
+                            resumed_output_reset = True
                     _recent_norm = _normalized_pty_text(self._recent_output)
                     if _USAGE_CAP_TEXT_RE.search(_recent_norm):
                         state.rate_limited = True
