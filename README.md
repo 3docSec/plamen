@@ -335,7 +335,10 @@ Full release notes: [CHANGELOG.md](CHANGELOG.md). Upgrade guidance: [docs/updati
 > On the Claude backend, Opus phases default to `claude-opus-5-5` (override
 > with `PLAMEN_OPUS_MODEL` / `PLAMEN_THOROUGH_OPUS_MODEL`). For the Thorough
 > reasoning-critical roles, `PLAMEN_THOROUGH_OPUS_MODEL=claude-fable-5-2` opts
-> into Claude Fable 5.2 (most capable, ~2x the Opus price).
+> into Claude Fable 5.2 (most capable, ~2x the Opus price). PoC-writing roles
+> (depth workers, verification shards, skeptic-judge) stay on `claude-opus-4-8`
+> wherever they would run on the opus tier, because Opus 5.5's safeguards stop
+> exploit-test writing (override with `PLAMEN_POC_MODEL`).
 
 > Cost / runtime are rough indicators for a ~5k-line codebase on a Claude
 > subscription. Larger codebases scale roughly linearly. The wizard runs

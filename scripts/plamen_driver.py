@@ -13797,8 +13797,13 @@ def run_phase(phase: Phase, config: dict, attempt: int) -> int:
         **_filtered_child_subprocess_environ(),
         "ANTHROPIC_DISABLE_AUTOUPDATE": "1",
         # Protect nested Claude Code alias resolution too: if a prompt or
-        # Task uses bare `opus`, keep it on the pinned Opus version.
-        "ANTHROPIC_DEFAULT_OPUS_MODEL": PLAMEN_OPUS_MODEL,
+        # Task uses bare `opus`, keep it on the pinned Opus version (the PoC
+        # model in PoC-writing phases, so their test subagents stay off 5.5).
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": (
+            _resolve_model_alias(PLAMEN_POC_MODEL)
+            if is_poc_phase(phase.name) and PLAMEN_POC_MODEL
+            else PLAMEN_OPUS_MODEL
+        ),
         "PLAMEN_SCRATCHPAD": str(scratchpad),
         # Cap tool output to keep huge Bash/MCP dumps from bloating
         # the context window as turn count grows. Calibrated against

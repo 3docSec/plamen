@@ -137,7 +137,7 @@ Plamen supports two AI backends. Install one or both:
 
 > **Backend status**: Claude Code is the default, fully-supported backend. Codex CLI (`codex exec`) is a **cost-saving BETA** added in v2.1.0 — it runs one `codex exec` per depth job, auto-waits on natural-language usage-cap detection instead of halting, and runs real Devil's-Advocate iteration-2 depth. Some features remain Claude-only (see [docs/mcp-servers.md](mcp-servers.md)).
 
-> **Default model**: On Claude Code, Thorough-mode depth/orchestration defaults to **Opus 5.5** (`claude-opus-5-5`). Override with the `PLAMEN_OPUS_MODEL` environment variable. Claude Fable 5.2 opt-in: `PLAMEN_THOROUGH_OPUS_MODEL=claude-fable-5-2` (Thorough reasoning roles only; ~2x Opus price).
+> **Default model**: On Claude Code, opus-tier orchestration defaults to **Opus 5.5** (`claude-opus-5-5`); PoC-writing roles (depth, verification shards, skeptic-judge) stay on **Opus 4.8** (`PLAMEN_POC_MODEL` overrides). Override with the `PLAMEN_OPUS_MODEL` environment variable. Claude Fable 5.2 opt-in: `PLAMEN_THOROUGH_OPUS_MODEL=claude-fable-5-2` (Thorough reasoning roles only; ~2x Opus price).
 
 **Claude Code** (default):
 

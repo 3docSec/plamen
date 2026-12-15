@@ -7,8 +7,8 @@ Methodology files live under `~/.claude/rules/` and `~/.claude/prompts/` (or
 canonical `~/.plamen/` checkout.
 
 The Python driver runs on Windows, macOS, and Linux. It supports two worker
-backends: the Claude CLI (default; Thorough-mode SC depth defaults to
-Opus 5.5) and the OpenAI Codex CLI (`codex exec`, cost-saving **BETA**). The
+backends: the Claude CLI (default; opus-tier roles run on Opus 5.5, except the
+PoC-writing roles, which stay on Opus 4.8) and the OpenAI Codex CLI (`codex exec`, cost-saving **BETA**). The
 audited ecosystem (EVM / Solana / Aptos / Sui / Soroban, or Go/Rust for L1) is
 **auto-detected and auto-corrected at startup** via manifest-priority rules —
 no halt-to-rerun — and shown on the startup banner.

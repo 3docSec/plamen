@@ -23,19 +23,19 @@ def test_default_opus_model_is_current_generation():
     assert T.DEFAULT_OPUS_MODEL == "claude-opus-5-5"
 
 def test_l1_thorough_depth_is_opus_default():
-    assert T.phase_model(_phase("depth", "opus"), "thorough", {"pipeline": "l1"}) == T.DEFAULT_OPUS_MODEL
+    assert T.phase_model(_phase("depth", "opus"), "thorough", {"pipeline": "l1"}) == T.PLAMEN_POC_MODEL  # PoC role
 
 def test_l1_thorough_breadth_promoted_to_opus_default():
     assert T.phase_model(_phase("breadth", "sonnet"), "thorough", {"pipeline": "l1"}) == T.DEFAULT_OPUS_MODEL
 
 def test_l1_thorough_skeptic_promoted_to_opus_default():
-    assert T.phase_model(_phase("skeptic", "sonnet"), "thorough", {"pipeline": "l1"}) == T.DEFAULT_OPUS_MODEL
+    assert T.phase_model(_phase("skeptic", "sonnet"), "thorough", {"pipeline": "l1"}) == T.PLAMEN_POC_MODEL  # PoC role
 
 def test_l1_thorough_verify_shard_now_opus_default():
     # L1 verify shards (`verify_*`, not `_queue`/`_aggregate`) now promote to
     # the opus tier in Thorough for parity with SC sc_verify_* shards (Sonnet was
     # dropping the mandatory PoC ledger under load).
-    assert T.phase_model(_phase("verify_high_b", "sonnet"), "thorough", {"pipeline": "l1"}) == T.DEFAULT_OPUS_MODEL
+    assert T.phase_model(_phase("verify_high_b", "sonnet"), "thorough", {"pipeline": "l1"}) == T.PLAMEN_POC_MODEL  # PoC role
 
 def test_l1_thorough_verify_queue_stays_unpromoted():
     assert T.phase_model(_phase("verify_queue", "haiku"), "thorough", {"pipeline": "l1"}) == T._resolve_model_alias("haiku")
@@ -59,17 +59,17 @@ def test_l1_light_verify_shard_sonnet():
 def test_l1_core_depth_opus_is_default():
     # The opus tier resolves to DEFAULT_OPUS_MODEL on ALL modes (no Core pin),
     # so L1 Core depth on the opus tier resolves to it.
-    assert T.phase_model(_phase("depth", "opus"), "core", {"pipeline": "l1"}) == T.DEFAULT_OPUS_MODEL
+    assert T.phase_model(_phase("depth", "opus"), "core", {"pipeline": "l1"}) == T.PLAMEN_POC_MODEL  # PoC role
 
 def test_l1_light_depth_sonnet():
     assert T.phase_model(_phase("depth", "opus"), "light", {"pipeline": "l1"}) == "sonnet"
 
 def test_sc_thorough_depth_still_opus_default():
     # Regression: SC Thorough behavior unchanged.
-    assert T.phase_model(_phase("depth", "opus"), "thorough", {"pipeline": "sc"}) == T.DEFAULT_OPUS_MODEL
+    assert T.phase_model(_phase("depth", "opus"), "thorough", {"pipeline": "sc"}) == T.PLAMEN_POC_MODEL  # PoC role
 
 def test_sc_thorough_sc_verify_shard_still_promoted():
-    assert T.phase_model(_phase("sc_verify_high_b", "sonnet"), "thorough", {"pipeline": "sc"}) == T.DEFAULT_OPUS_MODEL
+    assert T.phase_model(_phase("sc_verify_high_b", "sonnet"), "thorough", {"pipeline": "sc"}) == T.PLAMEN_POC_MODEL  # PoC role
 
 
 # ---------- Edit 2: Bug-1 overload-retry iterates 1..N ----------

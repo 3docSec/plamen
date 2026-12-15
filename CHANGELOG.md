@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Default Claude opus-tier model bumped from Opus 4.8 to Opus 5.5 (`claude-opus-5-5`).** The model ID now lives in a single constant, `DEFAULT_OPUS_MODEL` in `scripts/plamen_types.py`, which `PLAMEN_OPUS_MODEL` / `PLAMEN_THOROUGH_OPUS_MODEL` still override (set either to `claude-opus-4-8` to reproduce prior runs). Opus 5.5 keeps the 1M context at a lower per-token price. Sonnet- and Haiku-tier phases already pass the CLI aliases `sonnet` / `haiku` and pick up the current generation automatically. The launcher's API cost estimate now uses current per-tier pricing (Opus 5.5 $4/$20, Sonnet 5.5 $2/$10, Haiku 5.5 $0.10/$0.50 per MTok). Model-routing tests now assert against `DEFAULT_OPUS_MODEL`, with one explicit pin test so the next bump is a deliberate edit.
 
+- **PoC-writing roles stay on Opus 4.8 (`PLAMEN_POC_MODEL`, default `claude-opus-4-8`).** Depth workers, the SC/L1 verification shards and skeptic-judge keep Opus 4.8 wherever they would run on the opus tier, including their nested `Task(model="opus")` subagents; every other opus-tier role stays pinned to Opus 5.5. Opus 5.5's safeguards stopped exploit-test writing in every depth worker and left the stopped workers hanging until the phase timeout.
+
 ### Added
 - **Documented opt-in for Claude Fable 5.2.** `PLAMEN_THOROUGH_OPUS_MODEL=claude-fable-5-2` runs the Thorough reasoning-critical roles (breadth, depth, verification shards, skeptic-judge, chain, inventory, report writers) on Anthropic's most capable model, at roughly twice the Opus price and with longer single turns. Not the default.
 

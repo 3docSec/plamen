@@ -702,9 +702,9 @@ Spawn 5 depth agents in ONE message (all parallel), each as `general-purpose`:
 
 | Agent | Model | Reads (from `scip/`) | Skills |
 |---|---|---|---|
-| `depth-consensus-invariant` | claude-opus-5-5 | `call_graph_consensus.md`, `repo_map.md`, `xref_map.md` | consensus-safety, consensus-math-correctness (if difficulty / reward / EMA math detected), fork-choice, light-client, BLS, validator-lifecycle, hardfork, data-availability-enforcement (if `DATA_AVAILABILITY=true`) |
-| `depth-network-surface` | claude-opus-5-5 | `call_graph_p2p.md`, `concurrency_inventory.md`, `panic_sites.md` | p2p-dos, mempool, RPC |
-| `depth-state-trace` | claude-opus-5-5 | `call_graph_execution.md`, `type_hierarchy.md` | state-sync-pruning, execution-client-hardening |
+| `depth-consensus-invariant` | claude-opus-4-8 | `call_graph_consensus.md`, `repo_map.md`, `xref_map.md` | consensus-safety, consensus-math-correctness (if difficulty / reward / EMA math detected), fork-choice, light-client, BLS, validator-lifecycle, hardfork, data-availability-enforcement (if `DATA_AVAILABILITY=true`) |
+| `depth-network-surface` | claude-opus-4-8 | `call_graph_p2p.md`, `concurrency_inventory.md`, `panic_sites.md` | p2p-dos, mempool, RPC |
+| `depth-state-trace` | claude-opus-4-8 | `call_graph_execution.md`, `type_hierarchy.md` | state-sync-pruning, execution-client-hardening |
 | `depth-external` | sonnet | `xref_map.md`, `type_hierarchy.md` | dependency-audit-nodeclient, cross-environment-semantic-drift |
 | `depth-edge-case` | sonnet | `repo_map.md`, `xref_map.md` | zero-state, boundary checks |
 

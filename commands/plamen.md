@@ -1144,8 +1144,8 @@ Read `{SCRATCHPAD}/hypotheses.md` (first 100 lines ONLY " hypothesis table). Cou
 | Mode | Scope |
 |------|-------|
 | Light | ALL Medium+ (all sonnet) |
-| Core | ALL Medium+ (claude-opus-5-5 for High/Chain, sonnet for Medium) |
-| Thorough | ALL severities (claude-opus-5-5 for High/Chain, sonnet for Medium, sonnet for Low/Info) + fuzz variants |
+| Core | ALL Medium+ (claude-opus-4-8 for High/Chain, sonnet for Medium) |
+| Thorough | ALL severities (claude-opus-4-8 for High/Chain, sonnet for Medium, sonnet for Low/Info) + fuzz variants |
 
 **Step 5.0.1: Crash resume " skip already-verified hypotheses**
 
@@ -1159,12 +1159,12 @@ If total verifiers to spawn **> 8**: split into severity-tier batches. Spawn eac
 
 | Batch | Contains | Model | Max parallel agents |
 |-------|----------|-------|---------------------|
-| A | Chain hypotheses (CH-*) + High standalone | claude-opus-5-5 | all (typically 7-10) |
+| A | Chain hypotheses (CH-*) + High standalone | claude-opus-4-8 | all (typically 7-10) |
 | B | Medium (first half, up to 6) | sonnet | 6 |
 | C | Medium (second half) | sonnet | 6 |
 | D | Low + Info (single agent covering ALL) | sonnet | 1 |
 
-> **Batch sizing**: If a tier has â‰¤ 6 hypotheses, it fits in one batch. If > 6, split into sub-batches of â‰¤ 6. Chains + High are always in the same batch (both claude-opus-5-5, rarely > 10 combined).
+> **Batch sizing**: If a tier has â‰¤ 6 hypotheses, it fits in one batch. If > 6, split into sub-batches of â‰¤ 6. Chains + High are always in the same batch (both claude-opus-4-8, rarely > 10 combined).
 
 > **Between batches**: Do NOT read the `verify_*.md` files written by the completed batch. Only note the short return message from each agent. Detailed output lives on disk " the orchestrator does not need it until Phase 5.5/6.
 

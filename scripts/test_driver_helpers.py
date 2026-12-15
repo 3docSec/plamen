@@ -2004,10 +2004,14 @@ def test_A3_sc_phase_order_has_attention_repair_before_rag_and_chain():
 
 
 def test_M1_opus_alias_pins_to_default():
-    phase = D.Phase("depth", [], [], base_timeout_s=1, model="opus")
+    phase = D.Phase("recon", [], [], base_timeout_s=1, model="opus")
     check("M1 bare opus resolves to DEFAULT_OPUS_MODEL",
           D.phase_model(phase, "thorough") == D.DEFAULT_OPUS_MODEL,
           D.phase_model(phase, "thorough"))
+    poc = D.Phase("depth", [], [], base_timeout_s=1, model="opus")
+    check("M1 opus-tier PoC role resolves to PLAMEN_POC_MODEL",
+          D.phase_model(poc, "thorough") == D.PLAMEN_POC_MODEL,
+          D.phase_model(poc, "thorough"))
 
 
 def test_M2_light_mode_still_forces_sonnet():

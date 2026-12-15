@@ -34,6 +34,8 @@ ASSIGNMENT = {
     "_resolve_claude_bin": "types",
     "CLAUDE_BIN": "types",
     "PLAMEN_OPUS_MODEL": "types",
+    "PLAMEN_POC_MODEL": "types",
+    "is_poc_phase": "types",
     "_resolve_model_alias": "types",
     "EXIT_SUCCESS": "types",
     "EXIT_ERROR": "types",

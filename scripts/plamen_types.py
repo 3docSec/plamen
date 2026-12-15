@@ -28,7 +28,7 @@ __all__ = [
     "CODEX_MULTI_AGENT_PHASES",
     "L1_NEVER_CUT_ARTIFACT_GROUPS", "L1_PHASES",
     "L1_VERIFY_CRITHIGH_PHASE_NAMES", "L1_VERIFY_PHASE_NAMES",
-    "L1_VERIFY_SHARD_MANIFESTS", "DEFAULT_OPUS_MODEL", "PLAMEN_OPUS_MODEL", "Phase",
+    "L1_VERIFY_SHARD_MANIFESTS", "DEFAULT_OPUS_MODEL", "PLAMEN_OPUS_MODEL", "PLAMEN_POC_MODEL", "Phase",
     "SC_NEVER_CUT_BASE", "SC_NEVER_CUT_CORE_EXTRAS",
     "SC_NEVER_CUT_THOROUGH_EXTRAS", "SC_PHASES",
     "SC_VERIFY_CRITHIGH_PHASE_NAMES", "SC_VERIFY_PHASE_NAMES",
@@ -38,6 +38,7 @@ __all__ = [
     "_NEVER_CUT_SKIP_REASONS", "_PHASE_NAME_RE",
     "_VALID_MODES", "_VALID_PIPELINES", "_valid_report_shard_suffix",
     "_resolve_claude_bin", "_resolve_codex_bin", "_resolve_codex_model_alias",
+    "is_poc_phase",
     "_resolve_model_alias",
     "_EXPANDABLE_TIERS",
     "expand_shard_phases",
@@ -124,6 +125,26 @@ PLAMEN_OPUS_MODEL = os.environ.get("PLAMEN_OPUS_MODEL", DEFAULT_OPUS_MODEL).stri
 PLAMEN_THOROUGH_OPUS_MODEL = os.environ.get(
     "PLAMEN_THOROUGH_OPUS_MODEL", DEFAULT_OPUS_MODEL
 ).strip()
+
+
+# PoC-writing roles stay on Opus 4.8 wherever they would run on the opus tier.
+# Opus 5.5's safeguards stop exploit-test writing mid-turn; the stopped worker
+# then sits in a "waiting for API response" retry loop until the phase timeout
+# (2h+ per depth wave), and the role falls back to [CODE-TRACE] evidence. Opus
+# 4.8 writes the same harm-asserting tests without refusals. Every other
+# opus-tier role keeps the pinned DEFAULT_OPUS_MODEL. Override: PLAMEN_POC_MODEL.
+PLAMEN_POC_MODEL = os.environ.get("PLAMEN_POC_MODEL", "claude-opus-4-8").strip()
+
+
+def is_poc_phase(name: str) -> bool:
+    """Phases whose agents write and run exploit tests: depth workers, the
+    SC/L1 verification shards and skeptic-judge. Queue/aggregate verify phases
+    only route or summarise, so they are not PoC roles."""
+    if name in ("depth", "skeptic"):
+        return True
+    if name.endswith(("_queue", "_aggregate")):
+        return False
+    return name.startswith(("sc_verify_", "verify_"))
 
 
 def _resolve_model_alias(model: str) -> str:
@@ -822,6 +843,8 @@ def phase_model(phase: Phase, mode: str, config: Optional[dict] = None) -> str:
         )
         tier = "opus" if promote else (phase.model or "sonnet").strip()
         if tier == "opus":
+            if is_poc_phase(name):
+                return _resolve_model_alias(PLAMEN_POC_MODEL or "opus")
             return PLAMEN_THOROUGH_OPUS_MODEL or _resolve_model_alias("opus")
         return _resolve_model_alias(tier)
 
@@ -830,6 +853,8 @@ def phase_model(phase: Phase, mode: str, config: Optional[dict] = None) -> str:
     override = _breadth_override()
     if override:
         return _resolve_model_alias(override)
+    if (phase.model or "").strip() == "opus" and is_poc_phase(phase.name):
+        return _resolve_model_alias(PLAMEN_POC_MODEL or "opus")
     return _resolve_model_alias(phase.model)
 
 
