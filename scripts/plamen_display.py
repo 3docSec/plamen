@@ -1018,6 +1018,47 @@ def print_halt_prompt(phase_name: str, config_path: str):
                         border_style="red", width=min(console.width, 72)))
 
 
+# Gap that separates a real Esc keypress from the first byte of an escape
+# sequence. Terminals send arrow keys, mouse-wheel scrolling (alternate-scroll
+# mode), focus in/out reports and bracketed paste as ESC-prefixed sequences
+# whose bytes arrive together; a person cannot follow Esc with another key
+# this fast.
+_ESC_SEQUENCE_GAP_S = 0.05
+
+
+def _read_posix_key(fd: int) -> Optional[str]:
+    """Read one keypress from a cbreak POSIX terminal.
+
+    Returns "esc" for a lone Esc, "enter" for a lone Enter, the character for
+    any other single printable/control key, and None for escape sequences and
+    multi-byte bursts (pasted text), which are consumed and ignored. Reads the
+    raw fd: Python's buffered ``sys.stdin.read(1)`` hides the rest of a
+    sequence from ``select`` and treated every sequence as a bare Esc, so a
+    mouse-wheel scroll could halt the run and answer its prompts.
+    """
+    import select as _sel
+    try:
+        data = os.read(fd, 64)
+    except OSError:
+        return None
+    if not data:
+        return None
+    if data == b"\x1b":
+        ready, _, _ = _sel.select([fd], [], [], _ESC_SEQUENCE_GAP_S)
+        if ready:
+            try:
+                os.read(fd, 256)  # the rest of an escape sequence
+            except OSError:
+                pass
+            return None
+        return "esc"
+    if data in (b"\r", b"\n", b"\r\n"):
+        return "enter"
+    if len(data) == 1:
+        return data.decode("latin-1")
+    return None
+
+
 def wait_halt_choice() -> bool:
     """Block until user presses Enter (resume) or Esc (exit).
 
@@ -1087,13 +1128,14 @@ def wait_halt_choice() -> bool:
                 time.sleep(0.05)
         else:
             import select
+            _fd = sys.stdin.fileno()
             while True:
-                ready, _, _ = select.select([sys.stdin], [], [], 0.1)
+                ready, _, _ = select.select([_fd], [], [], 0.1)
                 if ready:
-                    ch = sys.stdin.read(1)
-                    if ch in ("\r", "\n"):
+                    key = _read_posix_key(_fd)
+                    if key == "enter":
                         return True
-                    if ch == "\x1b":
+                    if key == "esc":
                         return False
                 if _deadline is not None and time.time() >= _deadline:
                     return _on_timeout()
@@ -1156,15 +1198,16 @@ def wait_critical_halt_choice() -> str:
                 time.sleep(0.05)
         else:
             import select
+            _fd = sys.stdin.fileno()
             while True:
-                ready, _, _ = select.select([sys.stdin], [], [], 0.1)
+                ready, _, _ = select.select([_fd], [], [], 0.1)
                 if ready:
-                    ch = sys.stdin.read(1)
-                    if ch in ("\r", "\n"):
+                    key = _read_posix_key(_fd)
+                    if key == "enter":
                         return "retry"
-                    if ch in ("s", "S"):
+                    if key in ("s", "S"):
                         return "skip"
-                    if ch == "\x1b":
+                    if key == "esc":
                         return "exit"
     finally:
         pause_toggle._suspended = False
@@ -1231,13 +1274,14 @@ def wait_purge_choice() -> bool:
                 time.sleep(0.05)
         else:
             import select
+            _fd = sys.stdin.fileno()
             while True:
-                ready, _, _ = select.select([sys.stdin], [], [], 0.1)
+                ready, _, _ = select.select([_fd], [], [], 0.1)
                 if ready:
-                    ch = sys.stdin.read(1)
-                    if ch in ("\r", "\n"):
+                    key = _read_posix_key(_fd)
+                    if key == "enter":
                         return True
-                    if ch == "\x1b":
+                    if key == "esc":
                         return False
     finally:
         pause_toggle._suspended = False
@@ -1520,10 +1564,13 @@ class PauseToggle:
                         if self._suspended:
                             time.sleep(0.1)
                             continue
-                        r, _, _ = _sel.select([sys.stdin], [], [], 0.1)
+                        r, _, _ = _sel.select([fd], [], [], 0.1)
                         if r:
-                            ch = sys.stdin.read(1)
-                            self._handle_key(ch.encode("latin-1"))
+                            key = _read_posix_key(fd)
+                            if key == "esc":
+                                self._handle_key(b"\x1b")
+                            elif key is not None and key != "enter":
+                                self._handle_key(key.encode("latin-1"))
                 finally:
                     termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
                     self._term_fd = None
