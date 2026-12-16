@@ -46,6 +46,7 @@ from plamen_mechanical import _extract_dedup_absorbed_ids  # noqa: F401
 import plamen_display as display
 from pty_exec import (
     SUBPROCESS_ISOLATION_PAYLOAD,
+    FLAGGED_FALLBACK_SETTINGS,
     _CONTEXT_THRASH_LOOP_S,
     ClaudePtySession,
     append_claude_pty_prompt_arg,
@@ -4717,6 +4718,8 @@ def _run_verify_recovery_shard(
             "--settings", iso,
             "--strict-mcp-config", "--mcp-config", iso,
         ])
+    else:
+        cmd.extend(["--settings", FLAGGED_FALLBACK_SETTINGS])
 
     # Subprocess env. Mirrors `run_phase`'s env composition — tool output
     # caps + context-editing beta — so verify-recovery shards benefit
@@ -13639,6 +13642,12 @@ def run_phase(phase: Phase, config: dict, attempt: int) -> int:
                 "--settings", iso,
                 "--strict-mcp-config", "--mcp-config", iso,
             ])
+        else:
+            cmd.extend(["--settings", FLAGGED_FALLBACK_SETTINGS])
+    elif backend != "codex":
+        # MCP phases keep the user's MCP servers, so they get no isolation
+        # overlay; pass the flagged-message fallback on its own instead.
+        cmd.extend(["--settings", FLAGGED_FALLBACK_SETTINGS])
 
     # v2.8.16 Phase 1 (#1c): a PoC-writing verify shard must be able to READ
     # existing tests and WRITE the harm test into the real build root, which is

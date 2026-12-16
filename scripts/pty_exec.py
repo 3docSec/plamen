@@ -110,9 +110,20 @@ _CONTEXT_THRASH_LOOP_S = float(os.environ.get("PLAMEN_CONTEXT_THRASH_LOOP_S", "1
 # keystroke simulation is needed. `--settings` overlays this onto the base
 # config; the driver ALSO writes it to the global ~/.claude/settings.json for
 # MCP phases that do not pass `--settings`.
+#
+# `switchModelsOnFlag: true`: when a model's safeguards flag a message, Claude
+# Code re-runs it on that model's fixed fallback (e.g. Sonnet 5.5 -> Sonnet 5,
+# Opus 5.5 -> Opus 4.8 for cybersecurity flags) and continues. Left unset, an
+# interactive worker shows a "switch models?" dialog nobody can answer and then
+# sits in "Waiting for API response · check your network" until the phase
+# budget (observed on PoC-writing verify workers). Overlay-only: the user's own
+# settings.json is not touched, so their interactive sessions keep asking.
+FLAGGED_FALLBACK_SETTINGS = '{"switchModelsOnFlag":true}'
+
 SUBPROCESS_ISOLATION_PAYLOAD = (
     '{"enabledPlugins":{},"hooks":{},"mcpServers":{},'
-    '"skipDangerousModePermissionPrompt":true}'
+    '"skipDangerousModePermissionPrompt":true,'
+    '"switchModelsOnFlag":true}'
 )
 
 
